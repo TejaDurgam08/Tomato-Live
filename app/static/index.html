@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tomato — Live Dispatch & Tracking Console</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #171a23;
+      --border: #262b38;
+      --text: #eef1f7;
+      --muted: #9aa3b2;
+      --accent: #ef4444;
+      --accent-hover: #dc2626;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --info: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+    header {
+      max-width: 1200px;
+      margin: 0 auto 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+    h1 { font-size: 1.25rem; font-weight: 700; }
+    .meta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1e2330;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill.ok { color: var(--ok); border-color: rgba(34, 197, 94, 0.35); }
+    a.pill { text-decoration: none; color: var(--info); border-color: rgba(56, 189, 248, 0.35); }
+    a.pill:hover { background: #252c3d; }
+
+    .grid {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      background: #232838;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover:not(:disabled) { background: #2d3449; border-color: #3d465e; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .kv {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 8px;
+    }
+    .stat {
+      background: #12151d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .stat label { display: block; font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat span { font-size: 0.92rem; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .map-wrap {
+      background: #0d1017;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      height: 230px;
+      position: relative;
+      overflow: hidden;
+    }
+    svg#map { width: 100%; height: 100%; display: block; }
+
+    .log {
+      background: #0d1017;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      height: 170px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+    }
+    .log-entry { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed #1f2430; }
+    .log-entry .tag { color: var(--info); font-weight: 600; }
+
+    .support-row { display: flex; gap: 8px; }
+    input[type="text"] {
+      flex: 1;
+      background: #12151d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+    input[type="text"]:focus { outline: none; border-color: var(--info); }
+    .answer-box {
+      background: #12151d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.85rem;
+      min-height: 74px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--info);
+      margin-bottom: 6px;
+    }
+    .badge.warn { background: rgba(245, 158, 11, 0.18); color: var(--warn); }
+    .badge.ok { background: rgba(34, 197, 94, 0.18); color: var(--ok); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="dot"></span>
+      <h1>Tomato Delivery — Live Dispatch &amp; Tracking Console</h1>
+    </div>
+    <div class="meta">
+      <span id="healthBadge" class="pill">Checking health...</span>
+      <span id="backendBadge" class="pill">Geo: —</span>
+      <a class="pill" href="/docs" target="_blank" rel="noopener">OpenAPI /docs ↗</a>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- Left Column: End-to-End Flow Control -->
+    <section class="card">
+      <h2>
+        <span>Order &amp; Dispatch Walkthrough</span>
+        <span id="stepHint" class="pill">Start with Step 1</span>
+      </h2>
+      <div class="btn-row">
+        <button id="btnProvision" class="primary">1. Provision Actors</button>
+        <button id="btnPlace" disabled>2. Place Order</button>
+        <button id="btnPay" disabled>3. Sign &amp; Pay Webhook</button>
+        <button id="btnAccept" disabled>4. Restaurant Accept</button>
+        <button id="btnReady" disabled>5. Mark READY (Dispatch)</button>
+        <button id="btnRiderAccept" disabled>6. Rider Accept Offer</button>
+        <button id="btnPickup" disabled>7. Pick Up</button>
+        <button id="btnMove" disabled>8. Ping Rider Closer</button>
+        <button id="btnDeliver" disabled>9. Deliver</button>
+      </div>
+
+      <div class="kv">
+        <div class="stat"><label>Order ID</label><span id="stOrder">—</span></div>
+        <div class="stat"><label>Status</label><span id="stStatus">—</span></div>
+        <div class="stat"><label>Payment</label><span id="stPay">—</span></div>
+        <div class="stat"><label>Assigned Rider</label><span id="stRider">—</span></div>
+        <div class="stat"><label>Live ETA</label><span id="stEta">—</span></div>
+        <div class="stat"><label>Total</label><span id="stTotal">—</span></div>
+      </div>
+
+      <h2><span>Grounded AI Support (<code>POST /api/support/ask</code>)</span></h2>
+      <div class="btn-row">
+        <button class="q-btn" data-q="Where is my order?">Where is my order?</button>
+        <button class="q-btn" data-q="Why is my order late?">Why is it late?</button>
+      </div>
+      <div class="support-row">
+        <input id="supportInput" type="text" placeholder="Ask about the active order..." value="Where is my order?" />
+        <button id="btnAsk" class="primary" disabled>Ask</button>
+      </div>
+      <div id="supportAnswer" class="answer-box" style="color: var(--muted);">
+        Provision actors and place an order to query grounded AI support.
+      </div>
+    </section>
+
+    <!-- Right Column: Live SSE Map & Event Stream -->
+    <section class="card">
+      <h2>
+        <span>Live Rider Map &amp; SSE Stream</span>
+        <span id="sseBadge" class="pill">SSE: Disconnected</span>
+      </h2>
+      <div class="map-wrap">
+        <svg id="map" viewBox="0 0 420 230" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
+              <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#1b2030" stroke-width="1"/>
+            </pattern>
+          </defs>
+          <rect width="420" height="230" fill="url(#grid)" />
+          <line id="routeLine" x1="80" y1="170" x2="340" y2="60" stroke="#334155" stroke-width="2" stroke-dasharray="6 4" />
+          <g id="pinRest" transform="translate(80,170)">
+            <circle r="8" fill="#f59e0b" />
+            <text y="22" text-anchor="middle" fill="#f59e0b" font-size="11" font-weight="600">Restaurant</text>
+          </g>
+          <g id="pinDrop" transform="translate(340,60)">
+            <circle r="8" fill="#22c55e" />
+            <text y="-14" text-anchor="middle" fill="#22c55e" font-size="11" font-weight="600">Customer</text>
+          </g>
+          <g id="pinRider" transform="translate(80,170)" opacity="0.35">
+            <circle r="13" fill="rgba(239,68,68,0.22)" />
+            <circle r="6" fill="#ef4444" stroke="#fff" stroke-width="2" />
+            <text y="-12" text-anchor="middle" fill="#fca5a5" font-size="10" font-weight="600">Rider</text>
+          </g>
+        </svg>
+      </div>
+
+      <h2><span>Realtime SSE &amp; API Log</span></h2>
+      <div id="eventLog" class="log"></div>
+    </section>
+  </main>
+
+  <script>
+    const WEBHOOK_SECRET = "whsec_aiopen_r2_test";
+    const state = {
+      actors: null,
+      order: null,
+      assignedRider: null,
+      sse: null,
+      moveStep: 0,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function log(tag, payload) {
+      const box = $("eventLog");
+      const entry = document.createElement("div");
+      entry.className = "log-entry";
+      const ts = new Date().toLocaleTimeString();
+      const text = typeof payload === "string" ? payload : JSON.stringify(payload);
+      entry.innerHTML = `<span class="tag">[${ts}] ${tag}</span> ${text}`;
+      box.prepend(entry);
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        log("ERROR", { path, status: res.status, data });
+        throw new Error(data?.error?.message || `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    async function hmacSha256Hex(secret, message) {
+      const enc = new TextEncoder();
+      const key = await crypto.subtle.importKey(
+        "raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+      );
+      const sig = await crypto.subtle.sign("HMAC", key, enc.encode(message));
+      return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function renderOrder(o) {
+      state.order = o;
+      $("stOrder").textContent = o.id || "—";
+      $("stStatus").textContent = o.status || "—";
+      $("stPay").textContent = o.payment_status || "—";
+      $("stRider").textContent = o.assigned_rider_id || "Unassigned";
+      $("stEta").textContent = o.eta_seconds != null ? `${o.eta_seconds}s` : "—";
+      $("stTotal").textContent = o.total != null ? `₹${o.total}` : "—";
+      updateMapMarker(o.rider_location);
+    }
+
+    function updateMapMarker(riderLoc) {
+      if (!state.order || !riderLoc) return;
+      const p = state.order.pickup;
+      const d = state.order.dropoff;
+      const dx = (d.lng - p.lng) || 0.001;
+      const dy = (d.lat - p.lat) || 0.001;
+      const tX = Math.max(0, Math.min(1, (riderLoc.lng - p.lng) / dx));
+      const tY = Math.max(0, Math.min(1, (riderLoc.lat - p.lat) / dy));
+      const progress = (tX + tY) / 2;
+      const x = 80 + progress * (340 - 80);
+      const y = 170 + progress * (60 - 170);
+      const pin = $("pinRider");
+      pin.setAttribute("transform", `translate(${x.toFixed(1)},${y.toFixed(1)})`);
+      pin.setAttribute("opacity", "1");
+    }
+
+    function connectSSE(orderId, customerToken) {
+      if (state.sse) state.sse.close();
+      const url = `/api/orders/${orderId}/track?token=${encodeURIComponent(customerToken)}`;
+      const es = new EventSource(url);
+      state.sse = es;
+      $("sseBadge").textContent = "SSE: Connected";
+      $("sseBadge").classList.add("ok");
+
+      const handleEvent = (type) => (ev) => {
+        const msg = JSON.parse(ev.data);
+        log(`SSE:${type}`, msg.data);
+        if (state.order && msg.data) {
+          if (msg.data.status) state.order.status = msg.data.status;
+          if (msg.data.assigned_rider_id !== undefined) state.order.assigned_rider_id = msg.data.assigned_rider_id;
+          if (msg.data.eta_seconds !== undefined) state.order.eta_seconds = msg.data.eta_seconds;
+          if (msg.data.rider_location) state.order.rider_location = msg.data.rider_location;
+          if (msg.data.payment_status) state.order.payment_status = msg.data.payment_status;
+          renderOrder(state.order);
+        }
+      };
+
+      ["snapshot", "payment_succeeded", "rider_assigned", "status_update", "location_update"].forEach((ev) =>
+        es.addEventListener(ev, handleEvent(ev))
+      );
+      es.onerror = () => {
+        $("sseBadge").textContent = "SSE: Reconnecting...";
+        $("sseBadge").classList.remove("ok");
+      };
+    }
+
+    async function refreshHealth() {
+      try {
+        const h = await api("/health");
+        $("healthBadge").textContent = `Online · ${h.online_riders} riders`;
+        $("healthBadge").classList.add("ok");
+        $("backendBadge").textContent = `Geo: ${h.location_backend}`;
+      } catch {
+        $("healthBadge").textContent = "Offline";
+      }
+    }
+
+    $("btnProvision").onclick = async () => {
+      const data = await api("/api/eval/actors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          riders: 3, restaurants: 1, customers: 1,
+          near: { lat: 12.9716, lng: 77.5946 }, rider_capacity: 2,
+        }),
+      });
+      state.actors = data;
+      state.assignedRider = null;
+      state.moveStep = 0;
+      log("EVAL_ACTORS", `Created ${data.riders.length} riders, 1 restaurant, 1 customer`);
+      $("btnPlace").disabled = false;
+      $("stepHint").textContent = "Next: Place Order";
+      refreshHealth();
+    };
+
+    $("btnPlace").onclick = async () => {
+      const cust = state.actors.customers[0];
+      const rest = state.actors.restaurants[0];
+      const o = await api("/api/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${cust.token}`,
+          "Idempotency-Key": `ui-${Date.now()}`,
+        },
+        body: JSON.stringify({
+          restaurant_id: rest.id,
+          items: [{ name: "Hyderabadi Biryani", quantity: 1, price: 280 }],
+          dropoff: { lat: 12.9866, lng: 77.6096 },
+        }),
+      });
+      renderOrder(o);
+      connectSSE(o.id, cust.token);
+      log("ORDER_PLACED", { id: o.id, total: o.total });
+      $("btnPay").disabled = false;
+      $("btnAsk").disabled = false;
+      $("stepHint").textContent = "Next: Sign & Pay Webhook";
+    };
+
+    $("btnPay").onclick = async () => {
+      const raw = JSON.stringify({
+        id: `evt_ui_${Date.now()}`,
+        type: "payment.succeeded",
+        data: { order_id: state.order.id, amount: state.order.total },
+      });
+      const ts = Math.floor(Date.now() / 1000);
+      const sig = await hmacSha256Hex(WEBHOOK_SECRET, `${ts}.${raw}`);
+      const res = await api("/api/payments/webhook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Signature": `t=${ts},v1=${sig}` },
+        body: raw,
+      });
+      log("WEBHOOK_PAID", res);
+      $("btnAccept").disabled = false;
+      $("stepHint").textContent = "Next: Restaurant Accept";
+    };
+
+    $("btnAccept").onclick = async () => {
+      const rest = state.actors.restaurants[0];
+      const o = await api(`/api/orders/${state.order.id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${rest.token}` },
+        body: JSON.stringify({ status: "ACCEPTED" }),
+      });
+      renderOrder(o);
+      $("btnReady").disabled = false;
+      $("stepHint").textContent = "Next: Mark READY";
+    };
+
+    $("btnReady").onclick = async () => {
+      const rest = state.actors.restaurants[0];
+      const o = await api(`/api/orders/${state.order.id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${rest.token}` },
+        body: JSON.stringify({ status: "READY" }),
+      });
+      renderOrder(o);
+      log("DISPATCH_QUEUED", "Order pushed to async priority dispatch worker");
+      $("btnRiderAccept").disabled = false;
+      $("stepHint").textContent = "Next: Rider Accept Offer";
+    };
+
+    $("btnRiderAccept").onclick = async () => {
+      for (const r of state.actors.riders) {
+        const res = await api(`/api/riders/${r.id}/offers`, {
+          headers: { "Authorization": `Bearer ${r.token}` },
+        });
+        const match = (res.offers || []).find((off) => off.order_id === state.order.id);
+        if (match) {
+          const acc = await api(`/api/riders/${r.id}/offers/${match.offer_id}/accept`, {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${r.token}` },
+          });
+          state.assignedRider = r;
+          log("OFFER_ACCEPTED", acc);
+          $("btnPickup").disabled = false;
+          $("btnMove").disabled = false;
+          $("stepHint").textContent = "Next: Pick Up & Ping GPS";
+          return;
+        }
+      }
+      log("INFO", "Offer still dispatching — click again in a moment");
+    };
+
+    $("btnPickup").onclick = async () => {
+      const r = state.assignedRider;
+      const o = await api(`/api/orders/${state.order.id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${r.token}` },
+        body: JSON.stringify({ status: "PICKED_UP" }),
+      });
+      renderOrder(o);
+      $("btnDeliver").disabled = false;
+      $("stepHint").textContent = "Next: Ping Rider Closer or Deliver";
+    };
+
+    $("btnMove").onclick = async () => {
+      const r = state.assignedRider;
+      state.moveStep = Math.min(5, state.moveStep + 1);
+      const frac = state.moveStep / 5;
+      const p = state.order.pickup;
+      const d = state.order.dropoff;
+      const lat = p.lat + (d.lat - p.lat) * frac;
+      const lng = p.lng + (d.lng - p.lng) * frac;
+      const res = await api(`/api/riders/${r.id}/location`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${r.token}` },
+        body: JSON.stringify({ lat, lng, speed_kmh: 28 }),
+      });
+      log("GPS_PING", { lat: +lat.toFixed(5), lng: +lng.toFixed(5), notified: res.active_orders_notified });
+    };
+
+    $("btnDeliver").onclick = async () => {
+      const r = state.assignedRider;
+      const o = await api(`/api/orders/${state.order.id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${r.token}` },
+        body: JSON.stringify({ status: "DELIVERED" }),
+      });
+      renderOrder(o);
+      $("stepHint").textContent = "Delivered!";
+    };
+
+    async function askSupport(question) {
+      if (!state.order || !state.actors) return;
+      const cust = state.actors.customers[0];
+      const res = await api("/api/support/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${cust.token}` },
+        body: JSON.stringify({ order_id: state.order.id, question }),
+      });
+      const cls = res.delay_classification;
+      const clsStyle = cls.severity === "NONE" ? "ok" : (cls.severity === "LOW" ? "" : "warn");
+      $("supportAnswer").innerHTML = `
+        <div class="badge ${clsStyle}">Ops Delay: ${cls.code} (${cls.severity})</div>
+        <div style="color:#eef1f7;margin-bottom:6px;">${res.answer}</div>
+        <div style="font-size:0.74rem;color:#9aa3b2;">Tools called: ${res.tool_calls.map((t) => t.tool).join(", ")}</div>
+      `;
+      log("AI_SUPPORT", { status: res.order_status, delay: cls.code });
+    }
+
+    $("btnAsk").onclick = () => askSupport($("supportInput").value.trim() || "Where is my order?");
+    document.querySelectorAll(".q-btn").forEach((btn) => {
+      btn.onclick = () => {
+        $("supportInput").value = btn.dataset.q;
+        askSupport(btn.dataset.q);
+      };
+    });
+
+    refreshHealth();
+  </script>
+</body>
+</html>
